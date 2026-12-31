@@ -1,4 +1,6 @@
 """Runs the segmentation network on the newest color image at a fixed rate."""
+from array import array
+
 from rclpy.node import Node
 from sensor_msgs.msg import Image
 
@@ -34,7 +36,7 @@ class TerrainSegNode(Node):
         out.header = msg.header  # keep the capture time, so fusion uses the right robot pose
         out.height, out.width = mask.shape
         out.encoding, out.step = "mono8", out.width
-        out.data = mask.tobytes()
+        out.data = array("B", mask.tobytes())  # an array skips a slow per-byte check in Humble
         self.pub.publish(out)
 
 

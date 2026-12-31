@@ -1,4 +1,5 @@
 """Joins the class mask with depth into a robot-centred terrain grid. Needs odom from SLAM."""
+from array import array
 from collections import deque
 
 import numpy as np
@@ -28,19 +29,21 @@ class TerrainFusionNode(Node):
         self.stale_s = p("color_stale_s", 0.3).value
         self.depth_stale_s = p("depth_stale_s", 0.15).value
         self.depths = deque(maxlen=20)
-        self.mask = self.depth_info = self.color_info = None
+        self.masks = deque(maxlen=6)
+        self.depth_info = self.color_info = None
         self.last_ok = None
         self.tf = Buffer()
         self.tf_listener = TransformListener(self.tf, self)
         self.pub_map = self.create_publisher(GridMap, "/perception/terrain_grid", RELIABLE)
         self.pub_occ = self.create_publisher(OccupancyGrid, "/perception/terrain_occupancy", RELIABLE)
         sub = self.create_subscription
-        sub(Image, p("depth_topic", "/camera/camera/depth/image_rect_raw").value, self.depths.append, LATEST)
+        sub(Image, p("depth_topic", "/camera/camera/depth/image_rect_raw").value,
+            lambda m: self.depths.append(m), LATEST)  # rclpy on Python 3.12 rejects a bare built-in method
         sub(CameraInfo, p("depth_info_topic", "/camera/camera/depth/camera_info").value,
             lambda m: setattr(self, "depth_info", m), LATEST)
         sub(CameraInfo, p("color_info_topic", "/camera/camera/color/camera_info").value,
             lambda m: setattr(self, "color_info", m), LATEST)
-        sub(Image, "/perception/semantic_mask", lambda m: setattr(self, "mask", m), LATEST)
+        sub(Image, "/perception/semantic_mask", lambda m: self.masks.append(m), LATEST)
         self.create_timer(0.1, self.tick)
 
     def now(self):
@@ -59,16 +62,26 @@ class TerrainFusionNode(Node):
         self.publish(layers)
 
     def fuse(self):
-        mask, self.mask = self.mask, None
+        """Use the newest mask whose robot pose is already known. Returns None or a reason for doing nothing."""
         if self.depth_info is None or self.color_info is None or not self.depths:
             return "waiting for camera topics"
-        if mask is None:
-            return None if self.last_ok and self.now() - self.last_ok < self.stale_s else "no segmentation mask"
-        t_mask = seconds(mask.header.stamp)
-        if self.now() - t_mask > self.stale_s:
-            return "mask is stale"
-        if self.now() - seconds(self.depths[-1].header.stamp) > self.depth_stale_s:
+        now = self.now()
+        if now - seconds(self.depths[-1].header.stamp) > self.depth_stale_s:
             return "depth is stale"
+        problem = "no segmentation mask"
+        # The pose often arrives a few ms after the image, so fall back to the mask before it.
+        for mask in reversed(self.masks):
+            t = seconds(mask.header.stamp)
+            if now - t > self.stale_s:
+                problem = "mask is stale"
+                break
+            problem = self.fuse_mask(mask, t)
+            if problem is None:
+                self.masks = deque((m for m in self.masks if seconds(m.header.stamp) > t), maxlen=6)
+                return None
+        return None if self.last_ok and now - self.last_ok < self.stale_s else problem
+
+    def fuse_mask(self, mask, t_mask):
         depth = min(self.depths, key=lambda d: abs(seconds(d.header.stamp) - t_mask))
         if abs(seconds(depth.header.stamp) - t_mask) > self.max_gap:
             return "no depth image close to the mask in time"
@@ -104,7 +117,7 @@ class TerrainFusionNode(Node):
         occ.info.resolution, occ.info.width, occ.info.height = float(res), n, n
         occ.info.origin.position.x, occ.info.origin.position.y = float(ox), float(oy)
         occ.info.origin.orientation.w = 1.0
-        occ.data = occupancy(layers["state"]).tolist()
+        occ.data = array("b", occupancy(layers["state"]).tobytes())
         self.pub_occ.publish(occ)
 
         gm = GridMap()
@@ -119,7 +132,7 @@ class TerrainFusionNode(Node):
             a.layout.dim = [MultiArrayDimension(label="column_index", size=n, stride=n * n),
                             MultiArrayDimension(label="row_index", size=n, stride=n)]
             # grid_map counts from the +x,+y corner and stores columns first.
-            a.data = layers[name][::-1, ::-1].astype(np.float32).flatten(order="F").tolist()
+            a.data = array("f", layers[name][::-1, ::-1].astype(np.float32).tobytes(order="F"))
             gm.data.append(a)
         gm.basic_layers = ["height"]
         self.pub_map.publish(gm)

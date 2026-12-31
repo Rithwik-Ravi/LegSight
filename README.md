@@ -93,17 +93,24 @@ and fill in every line marked `(measure)`. **The numbers there are examples.** W
 Put the robot on a stand with its legs off the ground.
 
 ```bash
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp   # needed in every terminal, see Middleware below
 source ros2_ws/install/setup.bash
 ros2 launch legged_perception perception.launch.py robot:=hexapod camera:=true
 ```
 
-In a second terminal, run `source ros2_ws/install/setup.bash` and `ros2 topic echo /perception/obstacle_stop`.
+In a second terminal, run the same `export` and `source` lines, then `ros2 topic echo /perception/obstacle_stop`.
 Each of these must give `stop: true`:
 
 - [ ] Stand in front of the robot
 - [ ] Cover the lens
 - [ ] Unplug the camera
 - [ ] Hold the robot at the edge of a table
+
+> [!IMPORTANT]
+> **Middleware:** run *everything* on the robot with `RMW_IMPLEMENTATION=rmw_cyclonedds_cpp`, including the camera, SLAM and gait.
+> Add the `export` line to `~/.bashrc` so you cannot forget it. In our tests with ROS 2's default (Fast DDS), force-killing one busy
+> node cut the camera off from the stop node in 6 of 21 tries. The robot is then told to stop, but may not recover.
+> CycloneDDS: 0 of 24. It also needs larger network buffers for camera images, which `install.sh` sets.
 
 ### 4. Turn on terrain mapping
 
@@ -216,7 +223,7 @@ anything else. The [training guide](docs/TRAINING.md) covers recording, labellin
 | Test | Result |
 |---|---|
 | Logic tests on simulated depth | 51 of 51 pass |
-| Real ROS 2 Jazzy nodes with a simulated camera | 16 of 16 checks pass |
+| Real ROS 2 nodes (Jazzy and Humble) with a simulated camera | 16 of 16 checks pass |
 | Speed and memory on a Jetson | Not measured yet |
 | Model accuracy on real robot footage | Not measured yet |
 
@@ -235,6 +242,8 @@ Have a robot? [Your measurements](CONTRIBUTING.md) would help a lot.
 | Problem | Fix |
 |---|---|
 | `invalid_no_camera` | Run `ros2 topic hz /camera/camera/depth/image_rect_raw`. If your topics have other names, change them in the settings file |
+| Camera runs, but no images arrive | `cat /proc/sys/net/core/rmem_max` must show at least 16777216. If not: `sudo sysctl -w net.core.rmem_max=16777216` |
+| Stuck on `invalid_stale_depth` after a node crashed | Use CycloneDDS in every terminal, then restart everything |
 | `invalid_no_imu` | Check `ros2 topic hz /camera/camera/imu`. On JetPack 7.2, see the RealSense notes above |
 | `invalid_config` | The camera cannot see the ground with these settings. Check height and tilt |
 | Stops on an empty floor | Measure camera height and tilt again. Shiny or black floors can also cause it |

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from array import array
 from pathlib import Path
 
 import numpy as np
@@ -87,7 +88,7 @@ class FakeRobot:
         m.header.stamp, m.header.frame_id = stamp, frame
         m.height, m.width, m.encoding = arr.shape[0], arr.shape[1], enc
         m.step = arr.nbytes // arr.shape[0]
-        m.data = arr.tobytes()
+        m.data = array("B", arr.tobytes())
         return m
 
     def frame(self):
@@ -154,9 +155,15 @@ config = tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False)
 yaml.safe_dump(cfg, config)
 config.close()
 STOP = "/perception/obstacle_stop"
+
+
+def fusion():
+    return subprocess.Popen(["ros2", "run", "legged_perception", "terrain_fusion", "--ros-args",
+                             "--params-file", config.name], start_new_session=True)
+
+
 procs = [launch(config.name),  # stop + health
-         subprocess.Popen(["ros2", "run", "legged_perception", "terrain_fusion", "--ros-args", "--params-file", config.name],
-                          start_new_session=True)]
+         fusion()]
 box = dict(boxes=[sim.box(0.6, 0.8, -0.1, 0.1, 0, 0.2)])
 try:
     r.run(8)
@@ -192,10 +199,19 @@ try:
     r.on = True
     r.run(2)
     check("camera back: recovers", not r.got[STOP].stop, r.got[STOP].reason)
-    os.killpg(procs[1].pid, signal.SIGKILL)  # kill mapping: the stop signal must not notice
-    r.scene = box
-    r.run(1)
-    check("mapping killed: stop still works", r.got[STOP].reason == "obstacle")
+    # Kill mapping five times while it is busy: the camera stream to the stop node must survive.
+    survived = 0
+    for k in range(5):
+        os.killpg(procs[1].pid, signal.SIGKILL)
+        procs[1].wait()
+        r.scene = box
+        r.run(1.2)
+        survived += r.got[STOP].reason == "obstacle"
+        r.scene = {}
+        procs[1] = fusion()
+        r.run(2.5 + 0.017 * k)
+    check("mapping killed 5 times: stop still works", survived == 5, f"{survived} of 5")
+    stop_launch(procs[1])
     f = r.reset.call_async(Trigger.Request())
     r.run(1)
     check("latch reset service answers", f.done() and f.result().success)

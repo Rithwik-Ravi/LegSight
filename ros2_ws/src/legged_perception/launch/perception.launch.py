@@ -1,10 +1,11 @@
 """ros2 launch legged_perception perception.launch.py robot:=hexapod model:=/path/legged12.engine"""
+import os
 from pathlib import Path
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -22,6 +23,9 @@ def setup(context):
 
     # The stop node is its own process, so it survives a crash of any other node.
     actions = [node("obstacle_stop"), node("perception_health")]
+    if os.environ.get("RMW_IMPLEMENTATION") != "rmw_cyclonedds_cpp":
+        actions.append(LogInfo(msg="WARNING: RMW_IMPLEMENTATION is not rmw_cyclonedds_cpp. With the default, one crashed "
+                                   "node can cut the camera off from all others. See 'Middleware' in README.md."))
     if get("model"):
         actions += [node("terrain_seg", model_path=get("model")), node("terrain_fusion")]
     if get("camera") == "true":
