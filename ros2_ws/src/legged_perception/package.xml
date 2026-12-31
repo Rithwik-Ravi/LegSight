@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>legged_perception</name>
+  <version>0.1.0</version>
+  <description>Terrain segmentation, depth fusion and obstacle stop for hexapod and quadruped robots</description>
+  <maintainer email="147624938+Rithwik-Ravi@users.noreply.github.com">Rithwik Ravi Kumar</maintainer>
+  <license>AGPL-3.0-only</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>legged_perception_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>grid_map_msgs</exec_depend>
+  <exec_depend>diagnostic_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

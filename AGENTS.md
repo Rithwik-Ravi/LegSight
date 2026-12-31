@@ -1,0 +1,12 @@
+# Rules for coding agents
+- One segmentation network only. No extra detector, people-segmentation or depth network on the Jetson.
+- `obstacle_stop` uses depth and gravity only. It must never depend on the network, SLAM, TF from odom, or the map.
+- Unknown is never safe: missing depth, stale frames and glass must not become free space.
+- Class IDs in `core/classes.py` are a public interface. Never reorder them.
+- `core/` stays free of ROS and PyTorch. Nodes never import PyTorch.
+- Robots differ only in `config/*.yaml`, never in code.
+- Never send motor commands. Do not write gait, SLAM or planner code here.
+- Run `python3 -m pytest tests` after every change, and `python tests/ros_integration.py` after a node change.
+- Split robot data by recording session, never by frame.
+- Never invent metrics. If it was not run, say "not run".
+- Ask before: sudo on the Jetson, flashing, camera firmware updates, downloads over 2 GB, deleting data.

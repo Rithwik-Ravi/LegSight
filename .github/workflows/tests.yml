@@ -1,0 +1,28 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements-demo.txt pyyaml pytest
+      - run: python -m pytest tests
+      - run: python examples/demo.py --sim
+  ros:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {distro: [jazzy, humble]}
+    container: "ros:${{ matrix.distro }}"
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update
+          apt-get install -y python3-pip python3-opencv python3-numpy python3-yaml ros-${{ matrix.distro }}-grid-map-msgs ros-${{ matrix.distro }}-tf2-ros
+          pip3 install --help | grep -q break-system-packages && export PIP_BREAK_SYSTEM_PACKAGES=1
+          pip3 install onnxruntime "numpy<2"
+      - run: source /opt/ros/${{ matrix.distro }}/setup.bash && cd ros2_ws && colcon build
+      - run: source ros2_ws/install/setup.bash && python3 tests/ros_integration.py

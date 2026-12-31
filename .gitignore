@@ -1,0 +1,13 @@
+/data/
+runs/
+recordings/
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+*.engine
+*.pt
+__pycache__/
+.pytest_cache/
+
+demo_out.jpg
+demo_sim.gif

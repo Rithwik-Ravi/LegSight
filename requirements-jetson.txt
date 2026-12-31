@@ -1,0 +1,4 @@
+numpy
+polygraphy
+opencv-python-headless
+pyyaml

@@ -1,0 +1,8 @@
+ultralytics==8.4.269
+albumentations>=2.0
+onnx
+onnxslim
+onnxruntime
+opencv-python-headless
+pyyaml
+pytest

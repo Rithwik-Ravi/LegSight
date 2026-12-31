@@ -1,0 +1,36 @@
+# quadruped: MEASURE every value marked (measure) with the robot standing in its walking pose.
+# The numbers here are examples, not your robot's real dimensions.
+/**:
+  ros__parameters:
+    # Camera mounting
+    camera_height_m: 0.30          # (measure) lens above the ground
+    camera_pitch_down_deg: 25.0    # (measure) tilt below horizontal
+    camera_to_front_m: 0.05       # (measure) how far the front legs or body reach past the lens
+    camera_left_offset_m: 0.0    # (measure) + if the lens is left of the centre line
+    camera_min_depth_m: 0.28     # D435i at 848x480 is about 0.2-0.28, D455 about 0.4-0.52
+    use_imu: true                # false for a D435 or D415, which have no IMU
+
+    # Robot body
+    robot_width_m: 0.35           # (measure) widest point with legs at full swing
+    robot_height_m: 0.45          # (measure) top of the robot while walking
+    step_limit_m: 0.05            # (measure) tallest step this robot can climb
+    drop_limit_m: 0.05            # (measure) deepest step down it can take
+    max_speed_mps: 0.4            # fastest forward speed the gait allows
+    decel_mps2: 0.5              # (measure) braking
+    latency_s: 0.15              # (measure) from /diagnostics plus gait reaction time
+    margin_m: 0.10
+
+    # Frames
+    odom_frame: odom
+    base_frame: base_link
+
+    # Load on the Jetson. Lower seg_rate_hz first if the system is too busy.
+    seg_rate_hz: 12.0
+    stride: 4
+
+    # Camera topics (defaults of realsense-ros 4.x)
+    depth_topic: /camera/camera/depth/image_rect_raw
+    depth_info_topic: /camera/camera/depth/camera_info
+    color_topic: /camera/camera/color/image_raw
+    color_info_topic: /camera/camera/color/camera_info
+    imu_topic: /camera/camera/imu
